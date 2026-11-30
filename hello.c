@@ -2,7 +2,6 @@
 /*
  * Copyright (c) 2026 Anastasia Chukhrai
  */
-
 #include <linux/init.h>
 #include <linux/module.h>
 #include <linux/moduleparam.h>
@@ -11,12 +10,13 @@
 #include <linux/ktime.h>
 #include <linux/slab.h>
 #include <linux/list.h>
+#include <linux/bug.h>
 #include <linux/errno.h>
 
 MODULE_AUTHOR("Anastasia Chukhrai");
-MODULE_DESCRIPTION("Lab 4: Linux Kernel Module with Parameters and Lists");
+MODULE_DESCRIPTION("Lab 6: Debugging Linux Kernel Module (BUG_ON, Oops)");
 MODULE_LICENSE("Dual BSD/GPL");
-MODULE_VERSION("0.1");
+MODULE_VERSION("0.2");
 
 static uint count = 1;
 module_param(count, uint, 0644);
@@ -33,10 +33,8 @@ static int __init hello_init(void)
 {
 	int i;
 
-	if (count > 10) {
-		pr_err("Error: count (%u) is greater than 10\n", count);
-		return -EINVAL;
-	}
+	/* Було: pr_err(...); return -EINVAL; */
+	BUG_ON(count > 10);
 
 	if (count == 0 || (count >= 5 && count <= 10))
 		pr_warn("Warning: count is %u\n", count);
@@ -44,19 +42,12 @@ static int __init hello_init(void)
 	for (i = 0; i < count; i++) {
 		struct my_event *element;
 
-		element = kmalloc(sizeof(*element), GFP_KERNEL);
-		if (!element) {
-			struct my_event *md, *tmp;
+		if (i == count - 1)
+			element = NULL;	/* імітація: kmalloc() повернув 0 */
+		else
+			element = kmalloc(sizeof(*element), GFP_KERNEL);
 
-			pr_err("Memory allocation failed\n");
-			list_for_each_entry_safe(md, tmp,
-						 &event_list_head, list) {
-				list_del(&md->list);
-				kfree(md);
-			}
-			return -ENOMEM;
-		}
-
+		/* перевірку на NULL прибрано навмисно, щоб отримати Oops */
 		element->time = ktime_get();
 		list_add_tail(&element->list, &event_list_head);
 		pr_info("Hello, world!\n");
